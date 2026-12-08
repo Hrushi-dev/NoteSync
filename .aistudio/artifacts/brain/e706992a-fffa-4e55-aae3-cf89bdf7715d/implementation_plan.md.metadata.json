@@ -1,0 +1,6 @@
+{
+  "summary":  "Implementation plan for Lectra, a Dark Focus Studio Android voice-assisted AI lecture notebook with whiteboard photo scanning, misheard-word correction, structured notes, summaries, formulas/exam highlights, flashcards, interactive mind maps, grounded notebook chat, and real-time multi-device Firestore cloud sync.",
+  "updatedAt":  "2026-12-08T13:51:39.826751801Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

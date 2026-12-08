@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-lectra-718c1fdd-80f2-4728-a5f1-645f8be6239d</string>
+    <string name="recaptcha_site_key" translatable="false">6LdwXEIuAAAAAOp2VptGSmQu-zXOFVC1CJQMGhLs</string>
+</resources>

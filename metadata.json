@@ -1,0 +1,6 @@
+{
+  "name": "NoteSync",
+  "description": "Voice-assisted AI lecture notebook with whiteboard photo scanning, misheard-word correction, summaries, flashcards, mind maps, notebook chat, and multi-device cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

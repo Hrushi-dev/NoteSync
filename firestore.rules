@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidSubject(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.courseCode is string && data.courseCode.size() <= 20 &&
+             data.colorHex is string && data.colorHex.size() == 7 && data.colorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLecture(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.subjectId is string && data.subjectId.size() <= 128 &&
+             (data.subjectId == '' || isValidId(data.subjectId)) &&
+             data.subjectName is string && data.subjectName.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.tags is list && data.tags.size() <= 12 &&
+             (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.whiteboardCount is int && data.whiteboardCount >= 0 && data.whiteboardCount <= 20 &&
+             data.rawTranscript is string && data.rawTranscript.size() <= 50000 &&
+             data.summary is string && data.summary.size() <= 6000 &&
+             data.noteSections is list && data.noteSections.size() <= 40 &&
+             (data.noteSections.size() == 0 || data.noteSections[0] is map) &&
+             data.wordCorrections is list && data.wordCorrections.size() <= 100 &&
+             (data.wordCorrections.size() == 0 || data.wordCorrections[0] is map) &&
+             data.formulas is list && data.formulas.size() <= 50 &&
+             (data.formulas.size() == 0 || data.formulas[0] is map) &&
+             data.definitions is list && data.definitions.size() <= 60 &&
+             (data.definitions.size() == 0 || data.definitions[0] is map) &&
+             data.examHighlights is list && data.examHighlights.size() <= 40 &&
+             (data.examHighlights.size() == 0 || data.examHighlights[0] is string) &&
+             data.mindMapNodes is list && data.mindMapNodes.size() <= 60 &&
+             (data.mindMapNodes.size() == 0 || data.mindMapNodes[0] is map) &&
+             data.flashcardCount is int && data.flashcardCount >= 0 && data.flashcardCount <= 200 &&
+             data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 200 &&
+             data.pinned is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFlashcard(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.front is string && data.front.size() >= 1 && data.front.size() <= 500 &&
+             data.back is string && data.back.size() >= 1 && data.back.size() <= 1500 &&
+             data.hint is string && data.hint.size() <= 300 &&
+             data.mastered is bool &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.role is string && data.role.size() <= 10 && data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId}/subjects/{subjectId} {
+      allow get: if isOwner(userId) && isValidId(subjectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'courseCode', 'colorHex', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'courseCode', 'colorHex', 'createdAt', 'updatedAt']) &&
+                       isValidSubject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       isValidSubject(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'courseCode', 'colorHex', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(subjectId);
+    }
+
+    match /users/{userId}/lectures/{lectureId} {
+      allow get: if isOwner(userId) && isValidId(lectureId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(lectureId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'subjectId', 'subjectName', 'title', 'tags',
+                         'durationSeconds', 'whiteboardCount', 'rawTranscript', 'summary',
+                         'noteSections', 'wordCorrections', 'formulas', 'definitions',
+                         'examHighlights', 'mindMapNodes', 'flashcardCount', 'masteredCount',
+                         'pinned', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'subjectId', 'subjectName', 'title', 'tags',
+                         'durationSeconds', 'whiteboardCount', 'rawTranscript', 'summary',
+                         'noteSections', 'wordCorrections', 'formulas', 'definitions',
+                         'examHighlights', 'mindMapNodes', 'flashcardCount', 'masteredCount',
+                         'pinned', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLecture(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(lectureId) &&
+                       isValidLecture(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Metadata & organization update
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subjectId', 'subjectName', 'tags', 'pinned', 'updatedAt']) ||
+                         // Action 2: Regenerate / edit study pack content
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'rawTranscript', 'summary', 'noteSections', 'wordCorrections',
+                           'formulas', 'definitions', 'examHighlights', 'mindMapNodes',
+                           'whiteboardCount', 'flashcardCount', 'masteredCount', 'updatedAt'
+                         ]) ||
+                         // Action 3: Flashcard mastery/count sync
+                         incoming().diff(existing()).affectedKeys().hasOnly(['flashcardCount', 'masteredCount', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(lectureId);
+
+      match /flashcards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(lectureId) && isValidId(cardId);
+        allow list: if isOwner(userId) && isValidId(lectureId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(lectureId) &&
+                         isValidId(cardId) &&
+                         incoming().keys().hasAll(['userId', 'front', 'back', 'hint', 'mastered', 'reviewCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'front', 'back', 'hint', 'mastered', 'reviewCount', 'createdAt', 'updatedAt']) &&
+                         isValidFlashcard(incoming(), userId) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/lectures/$(lectureId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(lectureId) &&
+                         isValidId(cardId) &&
+                         isValidFlashcard(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Mastery & review count update
+                           incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'reviewCount', 'updatedAt']) ||
+                           // Action 2: Card content edit
+                           incoming().diff(existing()).affectedKeys().hasOnly(['front', 'back', 'hint', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(lectureId) && isValidId(cardId);
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(lectureId) && isValidId(messageId);
+        allow list: if isOwner(userId) && isValidId(lectureId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(lectureId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'text', 'createdAt']) &&
+                         isValidChatMessage(incoming(), userId) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/lectures/$(lectureId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(lectureId) && isValidId(messageId);
+      }
+    }
+  }
+}

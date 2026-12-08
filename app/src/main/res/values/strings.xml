@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">NoteSync</string>
+    <string name="tagline">Voice-first AI lecture studio</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="all_lectures">All Lectures</string>
+    <string name="general_subject">General</string>
+    <string name="record_lecture">Record Lecture</string>
+    <string name="process_with_ai">Process Lecture</string>
+    <string name="search_lectures_hint">Search lectures, notes, tags…</string>
+    <string name="new_subject">New Subject</string>
+    <string name="add_whiteboard_photo">Gallery</string>
+    <string name="snap_whiteboard_photo">Camera</string>
+    <string name="tab_notes">Notes</string>
+    <string name="tab_highlights">Highlights</string>
+    <string name="tab_flashcards">Cards</string>
+    <string name="tab_mindmap">Mind Map</string>
+    <string name="tab_chat">Ask AI</string>
+</resources>
